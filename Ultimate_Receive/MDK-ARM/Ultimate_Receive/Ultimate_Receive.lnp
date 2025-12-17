@@ -1,0 +1,27 @@
+--cpu Cortex-M3
+"ultimate_receive\startup_stm32f103xe.o"
+"ultimate_receive\main.o"
+"ultimate_receive\gpio.o"
+"ultimate_receive\dma.o"
+"ultimate_receive\usart.o"
+"ultimate_receive\stm32f1xx_it.o"
+"ultimate_receive\stm32f1xx_hal_msp.o"
+"ultimate_receive\stm32f1xx_hal_gpio_ex.o"
+"ultimate_receive\stm32f1xx_hal_uart.o"
+"ultimate_receive\stm32f1xx_hal.o"
+"ultimate_receive\stm32f1xx_hal_rcc.o"
+"ultimate_receive\stm32f1xx_hal_rcc_ex.o"
+"ultimate_receive\stm32f1xx_hal_gpio.o"
+"ultimate_receive\stm32f1xx_hal_dma.o"
+"ultimate_receive\stm32f1xx_hal_cortex.o"
+"ultimate_receive\stm32f1xx_hal_pwr.o"
+"ultimate_receive\stm32f1xx_hal_flash.o"
+"ultimate_receive\stm32f1xx_hal_flash_ex.o"
+"ultimate_receive\stm32f1xx_hal_exti.o"
+"ultimate_receive\system_stm32f1xx.o"
+"ultimate_receive\bsp_dma_usart.o"
+"ultimate_receive\bsp_led.o"
+--library_type=microlib --strict --scatter "Ultimate_Receive\Ultimate_Receive.sct"
+--summary_stderr --info summarysizes --map --load_addr_map_info --xref --callgraph --symbols
+--info sizes --info totals --info unused --info veneers
+--list "Ultimate_Receive.map" -o Ultimate_Receive\Ultimate_Receive.axf
