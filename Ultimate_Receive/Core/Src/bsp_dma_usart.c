@@ -1,11 +1,11 @@
 #include "bsp_dma_usart.h"
 
 
-/* ========== ÓÃ»§¿ÉĞŞ¸ÄµÄÈ«¾Ö / ¾²Ì¬»º³åÇø ========== */
-/* DMA rx buffer£¨±ØĞëÊÇ¾²Ì¬/È«¾Ö£¬HAL ½«Ğ´Èë´Ë»º³å£© */
+/* ========== ç”¨æˆ·å¯ä¿®æ”¹çš„å…¨å±€ / é™æ€ç¼“å†²åŒº ========== */
+/* DMA rx bufferï¼ˆå¿…é¡»æ˜¯é™æ€/å…¨å±€ï¼ŒHAL å°†å†™å…¥æ­¤ç¼“å†²ï¼‰ */
 static uint8_t dma_rx_buf[DMA_RX_BUF_SIZE];
 
-/* »·ĞÎ¶ÓÁĞ»º³åÇø */
+/* ç¯å½¢é˜Ÿåˆ—ç¼“å†²åŒº */
 static uint8_t queue_buf[RING_QUEUE_SIZE];
 static ring_queue_t queue_rx = {
     .wrIdx = 0,
@@ -14,11 +14,11 @@ static ring_queue_t queue_rx = {
     .buf   = queue_buf,
 };
 
-/* ÄÚ²¿¾ä±úÒıÓÃ£¨ÓÉ Init ±£´æ£© */
+/* å†…éƒ¨å¥æŸ„å¼•ç”¨ï¼ˆç”± Init ä¿å­˜ï¼‰ */
 static UART_HandleTypeDef *bsp_huart = NULL;
 
-/* ÊÂ¼ş±êÖ¾£¬Ö÷Ñ­»·¼ì²é */
-/* Èç¹ûÊ¹ÓÃrtos£¬¿ÉÒÔÉèÖÃĞÅºÅÁ¿µÈµÈ */
+/* äº‹ä»¶æ ‡å¿—ï¼Œä¸»å¾ªç¯æ£€æŸ¥ */
+/* å¦‚æœä½¿ç”¨rtosï¼Œå¯ä»¥è®¾ç½®ä¿¡å·é‡ç­‰ç­‰ */
 static volatile uint8_t rx_event_flag = 0;
 static uint32_t last_dma_rxbuf_size = 0;
 uint8_t this_time_rxlen = 0;
@@ -26,9 +26,9 @@ uint8_t this_time_rxlen = 0;
 static uint16_t seg_buf[SEG_Q_SIZE];
 static volatile uint16_t seg_wr = 0;
 static volatile uint16_t seg_rd = 0;
-/* ========== ÄÚ²¿°ïÖúº¯Êı ========== */
+/* ========== å†…éƒ¨å¸®åŠ©å‡½æ•° ========== */
 
-/* seg ÒÑÓÃ / Ê£Óà */
+/* seg å·²ç”¨ / å‰©ä½™ */
 static inline uint16_t seg_used(void)
 {
     if (seg_wr >= seg_rd) return seg_wr - seg_rd;
@@ -40,20 +40,20 @@ static inline uint16_t seg_free(void)
     return SEG_Q_SIZE - seg_used() - 1;
 }
 
-/* Èë¶Ó£¨ÔÚÖĞ¶ÏÉÏÏÂÎÄµ÷ÓÃ£©£¬·µ»Ø true ³É¹¦ */
+/* å…¥é˜Ÿï¼ˆåœ¨ä¸­æ–­ä¸Šä¸‹æ–‡è°ƒç”¨ï¼‰ï¼Œè¿”å› true æˆåŠŸ */
 static bool seg_enqueue(uint16_t len)
 {
     if (seg_free() == 0) return false;
     seg_buf[seg_wr] = len;
-    /* ¶ÌÆÚ±£»¤£ºÒòÎªÖ÷Ñ­»·Ò²»á¶Á seg_rd£¬ÎÒÃÇÕâÀïÔÚĞ´Ë÷ÒıÇ°ºóÎŞĞè½ûÖĞ¶Ï£¬
-       µ«Îª¼«¶Ë°²È«¿É¶Ì½ûÖĞ¶Ï¸üĞÂË÷Òı£¨Í¨³£µ¥×Ö 16-bit Ğ´ÔÚ Cortex-M3 ÊÇÔ­×Ó£© */
+    /* çŸ­æœŸä¿æŠ¤ï¼šå› ä¸ºä¸»å¾ªç¯ä¹Ÿä¼šè¯» seg_rdï¼Œæˆ‘ä»¬è¿™é‡Œåœ¨å†™ç´¢å¼•å‰åæ— éœ€ç¦ä¸­æ–­ï¼Œ
+       ä½†ä¸ºæç«¯å®‰å…¨å¯çŸ­ç¦ä¸­æ–­æ›´æ–°ç´¢å¼•ï¼ˆé€šå¸¸å•å­— 16-bit å†™åœ¨ Cortex-M3 æ˜¯åŸå­ï¼‰ */
     __disable_irq();
     seg_wr = (seg_wr + 1) % SEG_Q_SIZE;
     __enable_irq();
     return true;
 }
 
-/* ³ö¶Ó£¨ÔÚÖ÷Ñ­»·»òÈÎÎñÖĞµ÷ÓÃ£©£¬·µ»Ø true ²¢Í¨¹ı *plen Êä³ö³¤¶È */
+/* å‡ºé˜Ÿï¼ˆåœ¨ä¸»å¾ªç¯æˆ–ä»»åŠ¡ä¸­è°ƒç”¨ï¼‰ï¼Œè¿”å› true å¹¶é€šè¿‡ *plen è¾“å‡ºé•¿åº¦ */
 static bool seg_dequeue(uint16_t *plen)
 {
     if (seg_used() == 0) return false;
@@ -64,27 +64,27 @@ static bool seg_dequeue(uint16_t *plen)
     return true;
 }
 
-/* ¶ÁÈ¡ DMA Ê£Óà¼ÆÊı£¨°ü×°£© */
+/* è¯»å– DMA å‰©ä½™è®¡æ•°ï¼ˆåŒ…è£…ï¼‰ */
 static inline uint16_t uart_get_dma_remain_size(UART_HandleTypeDef *huart)
 {
     if (huart == NULL || huart->hdmarx == NULL) return 0;
     return (uint16_t)__HAL_DMA_GET_COUNTER(huart->hdmarx);
 }
 
-/* ¶ÓÁĞÒÑÓÃ´óĞ¡ */
+/* é˜Ÿåˆ—å·²ç”¨å¤§å° */
 static inline uint16_t ring_used(const ring_queue_t *q)
 {
     if (q->wrIdx >= q->rdIdx) return q->wrIdx - q->rdIdx;
     return q->size - (q->rdIdx - q->wrIdx);
 }
 
-/* ¶ÓÁĞÊ£Óà¿ÉÓÃ¿Õ¼ä£¨±£Áô1×Ö½ÚÒÔÇø·ÖÂú/¿Õ£© */
+/* é˜Ÿåˆ—å‰©ä½™å¯ç”¨ç©ºé—´ï¼ˆä¿ç•™1å­—èŠ‚ä»¥åŒºåˆ†æ»¡/ç©ºï¼‰ */
 static inline uint16_t ring_free(const ring_queue_t *q)
 {
     return q->size - ring_used(q) - 1;
 }
 
-/* Ğ´Èë»·ĞÎ¶ÓÁĞ£¨Ö§³Ö¿çÎ²²¿Ğ´Èë£©£»·µ»Ø true if Ğ´Èë³É¹¦£»·ñÔò false£¨¿Õ¼ä²»×ã£© */
+/* å†™å…¥ç¯å½¢é˜Ÿåˆ—ï¼ˆæ”¯æŒè·¨å°¾éƒ¨å†™å…¥ï¼‰ï¼›è¿”å› true if å†™å…¥æˆåŠŸï¼›å¦åˆ™ falseï¼ˆç©ºé—´ä¸è¶³ï¼‰ */
 bool write_block_queue(ring_queue_t *queue, const uint8_t *data, uint16_t len)
 {
     if (len == 0) return true;
@@ -105,8 +105,8 @@ bool write_block_queue(ring_queue_t *queue, const uint8_t *data, uint16_t len)
     return true;
 }
 
-/* ´Ó¶ÓÁĞ¶ÁÈ¡Êı¾İµ½ outBuf£¬×î¶à¶ÁÈ¡ maxlen£¬·µ»ØÊµ¼Ê¶ÁÈ¡×Ö½ÚÊı */
-/* ×¢Òâ£ºÎªÁË±ÜÃâÓë ISR Ğ´·¢Éú¾ºÌ¬£¬¸üĞÂ rdIdx Ê±¶ÌÊ±½ûÓÃÖĞ¶Ï */
+/* ä»é˜Ÿåˆ—è¯»å–æ•°æ®åˆ° outBufï¼Œæœ€å¤šè¯»å– maxlenï¼Œè¿”å›å®é™…è¯»å–å­—èŠ‚æ•° */
+/* æ³¨æ„ï¼šä¸ºäº†é¿å…ä¸ ISR å†™å‘ç”Ÿç«æ€ï¼Œæ›´æ–° rdIdx æ—¶çŸ­æ—¶ç¦ç”¨ä¸­æ–­ */
 uint16_t BSP_DMA_USART_Read(uint8_t *outBuf, uint16_t maxlen)
 {
     uint16_t used = ring_used(&queue_rx);
@@ -116,7 +116,7 @@ uint16_t BSP_DMA_USART_Read(uint8_t *outBuf, uint16_t maxlen)
     uint16_t tail = queue_rx.size - queue_rx.rdIdx;
     if (tail >= to_read) {
         memcpy(outBuf, &queue_rx.buf[queue_rx.rdIdx], to_read);
-        // ¸üĞÂ rdIdx (±£»¤)
+        // æ›´æ–° rdIdx (ä¿æŠ¤)
         __disable_irq();
         queue_rx.rdIdx = (queue_rx.rdIdx + to_read) % queue_rx.size;
         __enable_irq();
@@ -130,7 +130,7 @@ uint16_t BSP_DMA_USART_Read(uint8_t *outBuf, uint16_t maxlen)
     return to_read;
 }
 
-/* ·µ»Ø¶ÓÁĞÒÑÓÃ×Ö½ÚÊı */
+/* è¿”å›é˜Ÿåˆ—å·²ç”¨å­—èŠ‚æ•° */
 uint16_t BSP_DMA_USART_Available(void)
 {
     return ring_used(&queue_rx);
@@ -138,98 +138,98 @@ uint16_t BSP_DMA_USART_Available(void)
 
 int fputc(int ch, FILE *f)
 {
-	/* ·¢ËÍÒ»¸ö×Ö½ÚÊı¾İµ½´®¿ÚDEBUG_USART */
+	/* å‘é€ä¸€ä¸ªå­—èŠ‚æ•°æ®åˆ°ä¸²å£DEBUG_USART */
 	HAL_UART_Transmit(&huart2, (uint8_t *)&ch, 1, 1000);	
 	
 	return (ch);
 }
 
-/* ========== ¶ÔÍâ API ========== */
+/* ========== å¯¹å¤– API ========== */
 
-/* ³õÊ¼»¯£º±£´æ huart Ö¸Õë£¨²»Æô¶¯ DMA£© */
+/* åˆå§‹åŒ–ï¼šä¿å­˜ huart æŒ‡é’ˆï¼ˆä¸å¯åŠ¨ DMAï¼‰ */
 void BSP_DMA_USART_Init(UART_HandleTypeDef *huart)
 {
     bsp_huart = huart;
-    /* Çå×´Ì¬ */
+    /* æ¸…çŠ¶æ€ */
     rx_event_flag = 0;
     queue_rx.wrIdx = 0;
     queue_rx.rdIdx = 0;
     memset(queue_rx.buf, 0, queue_rx.size);
 }
 
-/* Æô¶¯ HAL_UARTEx ReceiveToIdle DMA£¨Ò»µ©Æô¶¯¼´¿É³ÖĞø´¥·¢»Øµ÷£© */
+/* å¯åŠ¨ HAL_UARTEx ReceiveToIdle DMAï¼ˆä¸€æ—¦å¯åŠ¨å³å¯æŒç»­è§¦å‘å›è°ƒï¼‰ */
 HAL_StatusTypeDef BSP_DMA_USART_Start(void)
 {
     if (bsp_huart == NULL) return HAL_ERROR;
-    /* µ÷ÓÃ HAL µÄÀ©Õ¹ API£¨È·±£ HAL Ö§³Ö HAL_UARTEx_ReceiveToIdle_DMA£© */
+    /* è°ƒç”¨ HAL çš„æ‰©å±• APIï¼ˆç¡®ä¿ HAL æ”¯æŒ HAL_UARTEx_ReceiveToIdle_DMAï¼‰ */
     return HAL_UARTEx_ReceiveToIdle_DMA(bsp_huart, dma_rx_buf, DMA_RX_BUF_SIZE);
 }
 
-/* Ö÷Ñ­»·µ÷ÓÃ£º°Ñ»·ĞÎ¶ÓÁĞÖĞµÄÊı¾İÅúÁ¿¶Á³ö²¢½»¸ø´¦Àí»Øµ÷ */
-//void BSP_DMA_USART_Process(void)
-//{
-//	if(rx_event_flag == 1)
-//	{
-//    uint8_t tmp[256];
-//    while (BSP_DMA_USART_Available() > 0)
-//    {
-//        uint16_t n = BSP_DMA_USART_Read(tmp, sizeof(tmp));
-//				printf("n:%d,this_time_rxlen:%d\n",n,this_time_rxlen);
-//        if (n > 0) {
-//            /* °ÑÊı¾İ½»¸øÈõ·ûºÅ»Øµ÷´¦Àí£¨ÓÃ»§¿ÉÒÔÔÚ¹¤³ÌÖĞ¸²¸Ç´Ëº¯Êı£© */
-//            BSP_DMA_USART_DataHandler(tmp, n);
-//        } else {
-//            break;
-//        }
-//    }
-//		rx_event_flag = 0;
-//	}
-//  /* ÇåÊÂ¼ş±êÖ¾£¨ÈôÄãÏë±£Áô¿ÉÑ¡£© */
-//}
-
+/* ä¸»å¾ªç¯è°ƒç”¨ï¼šæŠŠç¯å½¢é˜Ÿåˆ—ä¸­çš„æ•°æ®æ‰¹é‡è¯»å‡ºå¹¶äº¤ç»™å¤„ç†å›è°ƒ */
 void BSP_DMA_USART_Process(void)
 {
-    uint8_t tmp[256];
-    uint16_t seglen;
-
-    /* Ö»ÓĞµ± rx_event_flag ÖÃÎ»²ÅÑ­»·´¦Àí¶Î¶ÓÁĞ */
-    if (rx_event_flag == 0) return;
-
-    while (seg_used() > 0)
-    {
-        if (!seg_dequeue(&seglen)) break; /* È¡²»µ½¶Î³¤¶È£¬ÍË³ö */
-        /* ·À»¤£ºseglen ²»ÄÜ³¬¹ı tmp ´óĞ¡»ò¶ÓÁĞÒÑÓÃ */
-        if (seglen > sizeof(tmp)) {
-            /* Èç¹û°ü¸ü´ó£¬Ó¦·Ö¿é¶ÁÈ¡»òÀ©´ó tmp£»ÕâÀïÏÈÏŞËÙ²¢·Ö¿é´¦Àí */
-            uint16_t remaining = seglen;
-            while (remaining) {
-                uint16_t chunk = (remaining > sizeof(tmp)) ? sizeof(tmp) : remaining;
-                uint16_t readn = BSP_DMA_USART_Read(tmp, chunk);
-                if (readn != chunk) {
-                    /* ÑÏÖØÒì³££º¶ÓÁĞ×´Ì¬²»Ò»ÖÂ */
-                    break;
-                }
-                BSP_DMA_USART_DataHandler(tmp, readn);
-                remaining -= readn;
-            }
-        } else {
-            uint16_t readn = BSP_DMA_USART_Read(tmp, seglen);
-            if (readn != seglen) {
-                /* Òì³££º¶ÓÁĞÊı¾İ²»Ò»ÖÂ£¨ÀíÂÛÉÏ²»¸Ã·¢Éú£©£¬¿ÉÒÔ¼ÇÂ¼²¢¼ÌĞø */
-                // error_count++;
-                continue;
-            }
-            BSP_DMA_USART_DataHandler(tmp, readn);
-        }
-    }
-
-    rx_event_flag = 0;
+	if(rx_event_flag == 1)
+	{
+   uint8_t tmp[256];
+   while (BSP_DMA_USART_Available() > 0)
+   {
+       uint16_t n = BSP_DMA_USART_Read(tmp, sizeof(tmp));
+				printf("n:%d,this_time_rxlen:%d\n",n,this_time_rxlen);
+       if (n > 0) {
+           /* æŠŠæ•°æ®äº¤ç»™å¼±ç¬¦å·å›è°ƒå¤„ç†ï¼ˆç”¨æˆ·å¯ä»¥åœ¨å·¥ç¨‹ä¸­è¦†ç›–æ­¤å‡½æ•°ï¼‰ */
+           BSP_DMA_USART_DataHandler(tmp, n);
+       } else {
+           break;
+       }
+   }
+		rx_event_flag = 0;
+	}
+ /* æ¸…äº‹ä»¶æ ‡å¿—ï¼ˆè‹¥ä½ æƒ³ä¿ç•™å¯é€‰ï¼‰ */
 }
 
-/* ========== Ä¬ÈÏÈõ»Øµ÷£¨ÓÃ»§¿ÉÔÚÏîÄ¿ÖĞ¶¨ÒåÍ¬Ãûº¯Êı¸²¸Ç£© ========== */
+// void BSP_DMA_USART_Process(void)
+// {
+//     uint8_t tmp[256];
+//     uint16_t seglen;
+
+//     /* åªæœ‰å½“ rx_event_flag ç½®ä½æ‰å¾ªç¯å¤„ç†æ®µé˜Ÿåˆ— */
+//     if (rx_event_flag == 0) return;
+
+//     while (seg_used() > 0)
+//     {
+//         if (!seg_dequeue(&seglen)) break; /* å–ä¸åˆ°æ®µé•¿åº¦ï¼Œé€€å‡º */
+//         /* é˜²æŠ¤ï¼šseglen ä¸èƒ½è¶…è¿‡ tmp å¤§å°æˆ–é˜Ÿåˆ—å·²ç”¨ */
+//         if (seglen > sizeof(tmp)) {
+//             /* å¦‚æœåŒ…æ›´å¤§ï¼Œåº”åˆ†å—è¯»å–æˆ–æ‰©å¤§ tmpï¼›è¿™é‡Œå…ˆé™é€Ÿå¹¶åˆ†å—å¤„ç† */
+//             uint16_t remaining = seglen;
+//             while (remaining) {
+//                 uint16_t chunk = (remaining > sizeof(tmp)) ? sizeof(tmp) : remaining;
+//                 uint16_t readn = BSP_DMA_USART_Read(tmp, chunk);
+//                 if (readn != chunk) {
+//                     /* ä¸¥é‡å¼‚å¸¸ï¼šé˜Ÿåˆ—çŠ¶æ€ä¸ä¸€è‡´ */
+//                     break;
+//                 }
+//                 BSP_DMA_USART_DataHandler(tmp, readn);
+//                 remaining -= readn;
+//             }
+//         } else {
+//             uint16_t readn = BSP_DMA_USART_Read(tmp, seglen);
+//             if (readn != seglen) {
+//                 /* å¼‚å¸¸ï¼šé˜Ÿåˆ—æ•°æ®ä¸ä¸€è‡´ï¼ˆç†è®ºä¸Šä¸è¯¥å‘ç”Ÿï¼‰ï¼Œå¯ä»¥è®°å½•å¹¶ç»§ç»­ */
+//                 // error_count++;
+//                 continue;
+//             }
+//             BSP_DMA_USART_DataHandler(tmp, readn);
+//         }
+//     }
+
+//     rx_event_flag = 0;
+// }
+
+/* ========== é»˜è®¤å¼±å›è°ƒï¼ˆç”¨æˆ·å¯åœ¨é¡¹ç›®ä¸­å®šä¹‰åŒåå‡½æ•°è¦†ç›–ï¼‰ ========== */
 //__weak void BSP_DMA_USART_DataHandler(uint8_t *data, uint16_t len)
 //{
-//    /* Ä¬ÈÏÊµÏÖ£ºÊ²Ã´Ò²²»×ö¡£ÓÃ»§Ó¦ÔÚ¹¤³ÌÖĞÊµÏÖ¸Ãº¯ÊıÀ´½âÎö AT »ØÓ¦»òÆäËüĞ­Òé¡£ */
+//    /* é»˜è®¤å®ç°ï¼šä»€ä¹ˆä¹Ÿä¸åšã€‚ç”¨æˆ·åº”åœ¨å·¥ç¨‹ä¸­å®ç°è¯¥å‡½æ•°æ¥è§£æ AT å›åº”æˆ–å…¶å®ƒåè®®ã€‚ */
 //    (void)data;
 //    (void)len;
 //}
@@ -239,14 +239,14 @@ void BSP_DMA_USART_DataHandler(uint8_t *data, uint16_t len)
 {
     if (len == 0) return;
 
-    // Ö±½Ó°ÑÔ­Ê¼Êı¾İÒ»´ÎĞÔ·¢µ½µ÷ÊÔ´®¿Ú£¨×èÈû£¬¿ìËÙ£©
-    HAL_UART_Transmit(&huart2, data, len, 100); // timeout ¿Éµ÷
+    // ç›´æ¥æŠŠåŸå§‹æ•°æ®ä¸€æ¬¡æ€§å‘åˆ°è°ƒè¯•ä¸²å£ï¼ˆé˜»å¡ï¼Œå¿«é€Ÿï¼‰
+    HAL_UART_Transmit(&huart2, data, len, 100); // timeout å¯è°ƒ
 
-    // ¿ÉÑ¡£º·¢ËÍ»»ĞĞ²¢´òÓ¡Ë÷Òı
+    // å¯é€‰ï¼šå‘é€æ¢è¡Œå¹¶æ‰“å°ç´¢å¼•
     const char nl[] = "\r\n";
     HAL_UART_Transmit(&huart2, (uint8_t*)nl, sizeof(nl)-1, 10);
 
-    // ´òÓ¡Ë÷Òı£¨Ò»´ÎĞÔ´òÓ¡£©
+    // æ‰“å°ç´¢å¼•ï¼ˆä¸€æ¬¡æ€§æ‰“å°ï¼‰
     char idxbuf[64];
     int L = snprintf(idxbuf, sizeof(idxbuf), "wrIdx:%u, rdIdx:%u\r\n",
                      queue_rx.wrIdx, queue_rx.rdIdx);
@@ -254,15 +254,15 @@ void BSP_DMA_USART_DataHandler(uint8_t *data, uint16_t len)
 }
 
 
-/* ========== HAL »Øµ÷¸²¸Ç£ºHAL_UARTEx_RxEventCallback ======= */
-/* ×¢Òâ£º¸Ãº¯Êı»á±» HAL ÔÚ·¢Éú ReceiveToIdle ÊÂ¼şÊ±µ÷ÓÃ£¨Size ²ÎÊıÓĞĞ§£© */
-/* ÕâÀïÖ±½Ó°Ñ dma_rx_buf[0..Size-1] Ğ´Èë»·ĞÎ¶ÓÁĞ£¨Ê¹ÓÃ write_block_queue£© */
-/* ÍêÕûµÄ HAL_UARTEx_RxEventCallback£¨Ö±½ÓÊ¹ÓÃ Size£© */
+/* ========== HAL å›è°ƒè¦†ç›–ï¼šHAL_UARTEx_RxEventCallback ======= */
+/* æ³¨æ„ï¼šè¯¥å‡½æ•°ä¼šè¢« HAL åœ¨å‘ç”Ÿ ReceiveToIdle äº‹ä»¶æ—¶è°ƒç”¨ï¼ˆSize å‚æ•°æœ‰æ•ˆï¼‰ */
+/* è¿™é‡Œç›´æ¥æŠŠ dma_rx_buf[0..Size-1] å†™å…¥ç¯å½¢é˜Ÿåˆ—ï¼ˆä½¿ç”¨ write_block_queueï¼‰ */
+/* å®Œæ•´çš„ HAL_UARTEx_RxEventCallbackï¼ˆç›´æ¥ä½¿ç”¨ Sizeï¼‰ */
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 {
 		LED3_TOGGLE;
-    /* Size ±íÊ¾±¾´ÎÊÂ¼şÖĞĞÂµ½µÄ×Ö½ÚÊı£¨HAL ÒÑ¼ÆËã£©
-       Èç¹û Size Îª 0£¬Ö±½Ó·µ»Ø£¨ÎŞĞÂÊı¾İ£© */
+    /* Size è¡¨ç¤ºæœ¬æ¬¡äº‹ä»¶ä¸­æ–°åˆ°çš„å­—èŠ‚æ•°ï¼ˆHAL å·²è®¡ç®—ï¼‰
+       å¦‚æœ Size ä¸º 0ï¼Œç›´æ¥è¿”å›ï¼ˆæ— æ–°æ•°æ®ï¼‰ */
 		uint16_t size_to_handle = 0;
 		HAL_UART_RxEventTypeTypeDef ev = HAL_UARTEx_GetRxEventType(huart); 
 	
@@ -273,28 +273,28 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 		
 	  bool ok = write_block_queue(&queue_rx, (const uint8_t *)&dma_rx_buf[last_dma_rxbuf_size], size_to_handle);
 		
-    /* --- Ğ´Èë»·ĞÎ¶ÓÁĞ£¨¿ìËÙ£¬²»×öºÄÊ±²Ù×÷£© --- */
+    /* --- å†™å…¥ç¯å½¢é˜Ÿåˆ—ï¼ˆå¿«é€Ÿï¼Œä¸åšè€—æ—¶æ“ä½œï¼‰ --- */
     if (!ok) 
 		{
-        /* ¶ÓÁĞ¿Õ¼ä²»×ã£ºÄ¬ÈÏ²ßÂÔÎª¡°¶ªÆúĞÂÊı¾İ²¢¼ÇÍ³¼Æ¡± */
-        // Äã¿ÉÒÔ¶¨ÒåÒ»¸öÒç³ö¼ÆÊıÆ÷¹©Ö÷Ñ­»·²é¿´/´òÓ¡
-        // static volatile uint32_t dma_overflow_count; (ÔÚÎÄ¼ş¶¥²¿¶¨Òå)
+        /* é˜Ÿåˆ—ç©ºé—´ä¸è¶³ï¼šé»˜è®¤ç­–ç•¥ä¸ºâ€œä¸¢å¼ƒæ–°æ•°æ®å¹¶è®°ç»Ÿè®¡â€ */
+        // ä½ å¯ä»¥å®šä¹‰ä¸€ä¸ªæº¢å‡ºè®¡æ•°å™¨ä¾›ä¸»å¾ªç¯æŸ¥çœ‹/æ‰“å°
+        // static volatile uint32_t dma_overflow_count; (åœ¨æ–‡ä»¶é¡¶éƒ¨å®šä¹‰)
         // dma_overflow_count++;
 
-        /* Èç¹ûÄãÏë¸Ä³É¸²¸Ç×îÀÏÊı¾İ£¨±£Áô×î½üµÄÊı¾İ£©£¬¿ÉÌæ»»ÎªÏÂÃæµÄ¸²¸Ç²ßÂÔ£º
-           // 1) ¼ÆËãÈ±ÉÙ¿Õ¼ä
+        /* å¦‚æœä½ æƒ³æ”¹æˆè¦†ç›–æœ€è€æ•°æ®ï¼ˆä¿ç•™æœ€è¿‘çš„æ•°æ®ï¼‰ï¼Œå¯æ›¿æ¢ä¸ºä¸‹é¢çš„è¦†ç›–ç­–ç•¥ï¼š
+           // 1) è®¡ç®—ç¼ºå°‘ç©ºé—´
            uint16_t need = Size - ring_free(&queue_rx);
-           // 2) Ôö¼Ó rdIdx£¨¶ªÆú×î¾ÉÊı¾İ£©ÒÔÌÚ³ö¿Õ¼ä£¨¶ÌÊ±½ûÖĞ¶Ï±£»¤£©
+           // 2) å¢åŠ  rdIdxï¼ˆä¸¢å¼ƒæœ€æ—§æ•°æ®ï¼‰ä»¥è…¾å‡ºç©ºé—´ï¼ˆçŸ­æ—¶ç¦ä¸­æ–­ä¿æŠ¤ï¼‰
            __disable_irq();
            queue_rx.rdIdx = (queue_rx.rdIdx + need) % queue_rx.size;
            __enable_irq();
-           // 3) ÔÙµ÷ÓÃ write_block_queue(...) ½«×î½üÊı¾İĞ´Èë
+           // 3) å†è°ƒç”¨ write_block_queue(...) å°†æœ€è¿‘æ•°æ®å†™å…¥
          */
     } 
 		else 
 		{
-			/* ³É¹¦Ğ´ÈëºóÉèÖÃÊÂ¼ş±êÖ¾£ºÖ÷Ñ­»·»á¿´µ½²¢µ÷ÓÃ BSP_DMA_USART_Process() */
-			/* Èç¹ûÊ¹ÓÃrtos£¬¿ÉÒÔÉèÖÃĞÅºÅÁ¿µÈµÈ */
+			/* æˆåŠŸå†™å…¥åè®¾ç½®äº‹ä»¶æ ‡å¿—ï¼šä¸»å¾ªç¯ä¼šçœ‹åˆ°å¹¶è°ƒç”¨ BSP_DMA_USART_Process() */
+			/* å¦‚æœä½¿ç”¨rtosï¼Œå¯ä»¥è®¾ç½®ä¿¡å·é‡ç­‰ç­‰ */
       rx_event_flag = 1;
 			seg_enqueue(size_to_handle);
     }
@@ -308,11 +308,11 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
 			last_dma_rxbuf_size = 0;
 		}
 
-    /* ×¢Òâ£º
-       - ²»ÒªÔÚ´Ë´¦µ÷ÓÃ HAL_UART_Transmit/printf£¨¿ÉÄÜ×èÈû/ÖØÈë£©£»
-       - Ò²²»Òª×ö¸´ÔÓ½âÎö£¬»Øµ÷Ó¦¾¡¿ì·µ»Ø£»
-       - Ö÷Ñ­»·Ó¦¸ºÔğ´Ó¶ÓÁĞÖĞ¶ÁÈ¡²¢½âÎö£¨ÀıÈç°´ĞĞ¡¢²éÕÒ OK¡¢ERROR µÈ£©¡£
+    /* æ³¨æ„ï¼š
+       - ä¸è¦åœ¨æ­¤å¤„è°ƒç”¨ HAL_UART_Transmit/printfï¼ˆå¯èƒ½é˜»å¡/é‡å…¥ï¼‰ï¼›
+       - ä¹Ÿä¸è¦åšå¤æ‚è§£æï¼Œå›è°ƒåº”å°½å¿«è¿”å›ï¼›
+       - ä¸»å¾ªç¯åº”è´Ÿè´£ä»é˜Ÿåˆ—ä¸­è¯»å–å¹¶è§£æï¼ˆä¾‹å¦‚æŒ‰è¡Œã€æŸ¥æ‰¾ OKã€ERROR ç­‰ï¼‰ã€‚
     */
 }
 
-/* ========== ½áÊøÎÄ¼ş ========== */
+/* ========== ç»“æŸæ–‡ä»¶ ========== */
